@@ -1,0 +1,166 @@
+-- SONICGUI V2
+-- Optimized for Arceus X Neo
+
+local player = game.Players.LocalPlayer
+local UIS = game:GetService("UserInputService")
+
+-- State Variables
+local flying = false
+local godMode = false
+local infJumpEnabled = false
+local speedValue = 100
+
+-- Helper function to get fresh character components
+local function getChar()
+    local char = player.Character or player.CharacterAdded:Wait()
+    local hum = char:FindFirstChildOfClass("Humanoid")
+    local root = char:FindFirstChild("HumanoidRootPart")
+    return char, hum, root
+end
+
+-- 1. THE UI SETUP
+local sgui = Instance.new("ScreenGui", player:WaitForChild("PlayerGui"))
+sgui.Name = "SonicGUI_Final"
+sgui.ResetOnSpawn = false
+
+local mainFrame = Instance.new("Frame", sgui)
+mainFrame.Size = UDim2.new(0, 400, 0, 250)
+mainFrame.Position = UDim2.new(0.5, -200, 0.5, -125)
+mainFrame.BackgroundColor3 = Color3.fromRGB(20, 20, 20)
+mainFrame.Active = true
+mainFrame.Draggable = true 
+
+Instance.new("UICorner", mainFrame).CornerRadius = UDim.new(0, 10)
+local stroke = Instance.new("UIStroke", mainFrame)
+stroke.Color = Color3.fromRGB(0, 170, 255)
+stroke.Thickness = 2
+
+local title = Instance.new("TextLabel", mainFrame)
+title.Size = UDim2.new(1, 0, 0, 40)
+title.BackgroundTransparency = 1
+title.Text = "SONIC GUI V1.02"
+title.TextColor3 = Color3.new(1, 1, 1)
+title.Font = Enum.Font.GothamBold
+title.TextSize = 16
+
+local container = Instance.new("ScrollingFrame", mainFrame)
+container.Size = UDim2.new(1, -20, 1, -60)
+container.Position = UDim2.new(0, 10, 0, 50)
+container.BackgroundTransparency = 1
+container.BorderSizePixel = 0
+container.ScrollBarThickness = 4
+container.AutomaticCanvasSize = Enum.AutomaticSize.Y
+
+local grid = Instance.new("UIGridLayout", container)
+grid.CellSize = UDim2.new(0, 115, 0, 45) -- Sized to fit perfectly
+grid.CellPadding = UDim2.new(0, 8, 0, 8)
+grid.HorizontalAlignment = Enum.HorizontalAlignment.Center
+
+-- 2. BUTTON CREATOR
+local function createBtn(name, color, callback)
+    local btn = Instance.new("TextButton", container)
+    btn.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
+    btn.Text = name
+    btn.TextColor3 = Color3.new(1, 1, 1)
+    btn.Font = Enum.Font.GothamSemibold
+    btn.TextSize = 11
+    
+    Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 6)
+    local bStroke = Instance.new("UIStroke", btn)
+    bStroke.Color = color
+    bStroke.Thickness = 1
+    
+    btn.MouseButton1Click:Connect(callback)
+end
+
+-- 3. CORE LOGIC
+
+-- Fly Logic
+local function toggleFly()
+    flying = not flying
+    local char, hum, root = getChar()
+    if flying and root then
+        local bv = Instance.new("BodyVelocity")
+        bv.Name = "SonicFly"
+        bv.Velocity = Vector3.new(0, 0, 0)
+        bv.MaxForce = Vector3.new(math.huge, math.huge, math.huge)
+        bv.Parent = root
+        
+        task.spawn(function()
+            while flying and root and root.Parent do
+                bv.Velocity = workspace.CurrentCamera.CFrame.LookVector * 100
+                task.wait()
+            end
+            if bv then bv:Destroy() end
+        end)
+    end
+end
+
+-- God Mode Loop
+task.spawn(function()
+    while task.wait(0.1) do
+        if godMode then
+            local _, hum = getChar()
+            if hum then
+                hum.MaxHealth = 1e7
+                hum.Health = 1e7
+            end
+        end
+    end
+end)
+
+-- Infinite Jump
+UIS.JumpRequest:Connect(function()
+    if infJumpEnabled then
+        local _, hum = getChar()
+        if hum then hum:ChangeState(Enum.HumanoidStateType.Jumping) end
+    end
+end)
+
+-- 4. APPLY BUTTONS
+
+createBtn("Fly (Toggle)", Color3.new(1, 1, 1), toggleFly)
+
+createBtn("Set Speed", Color3.fromRGB(0, 170, 255), function()
+    local _, hum = getChar()
+    if hum then hum.WalkSpeed = speedValue end
+end)
+
+createBtn("Inf Jump (On)", Color3.fromRGB(255, 170, 0), function()
+    infJumpEnabled = not infJumpEnabled
+end)
+
+createBtn("God Mode", Color3.new(0, 1, 0), function()
+    godMode = not godMode
+end)
+
+-- THE TIME BOMB FEATURE
+createBtn("Self Destruct", Color3.new(1, 0, 0), function()
+    local char, hum, root = getChar()
+    if not char or not root then return end
+    
+    task.spawn(function()
+        for i = 1, 6 do
+            for _, part in ipairs(char:GetDescendants()) do
+                if part:IsA("BasePart") then part.Color = Color3.fromRGB(255, 0, 0) end
+            end
+            task.wait(0.25)
+            for _, part in ipairs(char:GetDescendants()) do
+                if part:IsA("BasePart") then part.Color = Color3.fromRGB(163, 162, 165) end
+            end
+            task.wait(0.25)
+        end
+        
+        local boom = Instance.new("Explosion")
+        boom.Position = root.Position
+        boom.BlastRadius = 20
+        boom.BlastPressure = 500000
+        boom.Parent = workspace
+        hum.Health = 0
+    end)
+end)
+
+createBtn("Reset Speed", Color3.new(0.5, 0.5, 0.5), function()
+    local _, hum = getChar()
+    if hum then hum.WalkSpeed = 16 end
+end)
